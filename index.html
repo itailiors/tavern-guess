@@ -143,7 +143,7 @@ const GROUPS=[...new Set(Object.values(SETS).map(s=>s[0]))];
 const yearOf=n=>Object.values(SETS).find(s=>s[0]===n)[1];
 const MAX={stats:6,flavor:6,voice:6};
 const OLD=g=>yearOf(g)<=2022;
-const VO_SRC=['https://static.zerotoheroes.com/data/cards/cards_enUS.gz.json','https://static.firestoneapp.com/data/cards/cards_enUS.gz.json'],AUDIO='https://static.zerotoheroes.com/hearthstone/audio/';
+const VO_SRC=['https://static.zerotoheroes.com/data/cards/cards_enUS.gz.json','https://static.firestoneapp.com/data/cards/cards_enUS.gz.json'],AUDIO='https://static.zerotoheroes.com/hearthstone/audio/',WIKI='https://hearthstone.wiki.gg/wiki/Special:FilePath/';
 let VO=null,voState='';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -294,8 +294,7 @@ function bindDone(){
   $('copy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(shareText());$('copied').textContent='Copied'}catch(e){
     const r=document.createRange();r.selectNodeContents($('share'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copied').textContent='Selected, copy it from here'}});
   $('again')?.addEventListener('click',newGame);
-  for(const b of document.querySelectorAll('[data-au]'))b.addEventListener('click',()=>{let f=b.dataset.au;if(!/\.\w+$/.test(f))f+='.ogg';
-    const a=new Audio(AUDIO+encodeURIComponent(f));a.play().then(()=>{$('austat').textContent=''}).catch(()=>{$('austat').textContent='That sound could not play here. It needs the game on its own site, and a browser that plays .ogg files.'})});
+  for(const b of document.querySelectorAll('[data-au]'))b.addEventListener('click',()=>playVoice(b.dataset.au));
   $('topractice')?.addEventListener('click',()=>setKind('practice'));
 }
 function bindInput(){
@@ -339,6 +338,19 @@ async function loadVoice(){
   voState='';
   $('app').innerHTML=`<div class="done"><h2>Voice lines can't load here</h2><p>They come from a community sound host, which this preview can't reach. Once the game is on its own site, such as GitHub Pages, this mode loads them, as long as that host allows it.</p></div>`;
 }
+const player=new Audio();let tries=[],tryAt=0;
+function voiceUrls(f){
+  const name=f.split('/').pop(),base=name.replace(/\.\w+$/,''),u=[];
+  if(/\.\w+$/.test(name))u.push(AUDIO+encodeURIComponent(name));
+  u.push(AUDIO+encodeURIComponent(base)+'.ogg',AUDIO+encodeURIComponent(base)+'.mp3');
+  for(const x of ['.wav','.ogg','.mp3'])u.push(WIKI+encodeURIComponent(base+x));
+  return [...new Set(u)];
+}
+function nextTry(){
+  if(tryAt>=tries.length){$('austat')&&($('austat').textContent='This voice line could not be loaded from either sound source.');return}
+  player.src=tries[tryAt++];player.play().then(()=>{$('austat')&&($('austat').textContent='')}).catch(e=>{if(e&&e.name==='NotAllowedError'){$('austat').textContent='Your browser blocked the sound. Press Play again.';return}nextTry()});
+}
+function playVoice(f){tries=voiceUrls(f);tryAt=0;$('austat').textContent='Loading…';nextTry()}
 const rank=f=>/play/i.test(f)?0:/attack/i.test(f)?1:/death/i.test(f)?2:3;
 function setMode(m){mode=m;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.m===m);newGame()}
 function setKind(k){kind=k;for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);newGame()}
