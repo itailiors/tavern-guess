@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tavern Guess</title>
+<meta name="claude:search" content="A daily card guessing game for collectible card game fans, set in a warm tavern style on green felt. Players type card names and each guess reveals which attributes match the hidden card, Wordle and Loldle style, with classic, stats, flavor text and voice line modes plus a practice mode with an expansion picker that can add newer sets. It shows an empty card that fills in as clues are found and a shareable emoji result.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Grenze:wght@600;800&family=Alegreya+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--felt:light-dark(#2a6049,#173a2c);--felt2:light-dark(#22513e,#112d22);
+--wood:light-dark(#6b4426,#3f2715);--wood2:light-dark(#835430,#4e321c);
+--ink:#f4ecd8;--dim:#c9bfa6;--line:rgba(255,240,210,.18);
+--mana:#2f7de1;--atk:#e8b931;--hp:#cf3a2b;
+--ok:#3f9a4a;--part:#c9902a;--no:#8e2f27;--cell:rgba(0,0,0,.28);
+--acc:#5fb4ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;
+background:radial-gradient(ellipse at 50% 30%,var(--felt) 0%,var(--felt2) 75%) fixed,var(--felt2)}
+h1,h2,.num,.tabs button,.name{font-family:Grenze,Georgia,serif}
+header{background:repeating-linear-gradient(90deg,var(--wood) 0 78px,var(--wood2) 78px 80px),var(--wood);
+border-bottom:4px solid #24150a;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:12px}
+h1{margin:0;font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800;letter-spacing:.5px;text-shadow:0 2px 0 #1b0f06}
+h1 small{display:block;font:400 15px "Alegreya Sans",sans-serif;color:var(--dim);letter-spacing:0;text-shadow:none}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button,.btn{font-size:17px;min-height:44px;padding:6px 16px;border-radius:10px;border:2px solid #24150a;
+background:#2c1b0e;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#2c1b0e}
+.btn{font:700 16px "Alegreya Sans",sans-serif;background:var(--mana);border-color:#173f73}
+.btn.ghost{background:transparent;border-color:var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:18px 0 6px}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--dim);font:700 15px "Alegreya Sans",sans-serif;min-height:40px;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:rgba(0,0,0,.35);color:var(--ink)}
+.meta{color:var(--dim);font-size:15px}
+.stage{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start;margin-top:10px}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr)}.cardbox{justify-self:center}}
+/* the card */
+.card{position:relative;width:230px;aspect-ratio:.69;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.frame{position:absolute;inset:6% 4% 0;border-radius:18px 18px 22px 22px;background:linear-gradient(160deg,#7a818c,#4d535d 60%,#3a3f47);
+border:3px solid #22262c;box-shadow:inset 0 0 0 3px rgba(255,255,255,.12)}
+.card.c-Legendary .frame{background:linear-gradient(160deg,#c49a45,#7c5a22 60%,#5a3f15)}
+.art{position:absolute;left:14%;right:14%;top:11%;height:42%;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 50% 40%,#2d5a46,#0f2219);
+border:3px solid #22262c;overflow:hidden;display:grid;place-items:center;color:rgba(244,236,216,.35);font:800 64px Grenze,serif}
+.card.t-Spell .art{border-radius:12px}.card.t-Weapon .art{border-radius:50%}
+.art img{width:100%;height:100%;object-fit:cover}
+.name{position:absolute;left:5%;right:5%;top:50%;height:11%;display:grid;place-items:center;text-align:center;padding:0 10px;
+background:linear-gradient(#e9dfc3,#c9b78f);color:#2a1a0c;border:2px solid #22262c;border-radius:6px;font-size:15px;line-height:1.05;font-weight:800}
+.rg{position:absolute;left:50%;top:60.5%;width:16px;height:20px;translate:-50% 0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#5d636c;border:0}
+.r-Common .rg,.rg.r-Common{background:#f1f1f1}.rg.r-Rare{background:#3d8bff}.rg.r-Epic{background:#b04df0}.rg.r-Legendary{background:#ff9c1a}.rg.r-Free{display:none}
+.txt{position:absolute;left:12%;right:12%;top:65%;bottom:15%;background:rgba(233,223,195,.92);color:#2a1a0c;border-radius:6px;
+font-size:12.5px;line-height:1.25;padding:6px 6px;text-align:center;display:grid;place-items:center;overflow:hidden}
+.txt b{font-weight:700}
+.gem{position:absolute;display:grid;place-items:center;width:52px;height:52px;font:800 30px Grenze,serif;color:#fff;
+text-shadow:0 2px 0 #000,0 0 3px #000;border:3px solid #1b1d22}
+.gem.mana{left:-2px;top:0;background:radial-gradient(circle at 35% 30%,#7fb8ff,var(--mana) 55%,#164b96);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border:0}
+.gem.atk{left:-2px;bottom:-2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe58a,var(--atk) 55%,#8a6410)}
+.gem.hp{right:-2px;bottom:-2px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:radial-gradient(circle at 35% 30%,#ff8a7a,var(--hp) 55%,#6b130b)}
+.gem.unk{filter:grayscale(1) brightness(.55)}
+.gem.gone{display:none}
+.cls{position:absolute;top:1%;right:4%;background:#24150a;border:2px solid #000;border-radius:8px;padding:1px 9px;font:700 13px "Alegreya Sans",sans-serif}
+.under{margin-top:12px;text-align:center;color:var(--dim);font-size:15px;line-height:1.35}
+.under strong{color:var(--ink)}
+/* input */
+.ask{position:relative;max-width:560px}
+.ask label{display:block;font:800 26px/1.1 Grenze,serif;margin-bottom:8px}
+.ask input{width:100%;font:17px "Alegreya Sans",sans-serif;min-height:50px;padding:10px 14px;border-radius:12px;border:2px solid #24150a;
+background:#f4ecd8;color:#24150a}
+.sug{position:absolute;z-index:5;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:#f4ecd8;color:#24150a;border-radius:12px;
+border:2px solid #24150a;max-height:300px;overflow:auto;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.sug li{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.sug li span{color:#6e5d45;font-size:14px}
+.sug li[aria-selected=true]{background:#24150a;color:#f4ecd8}.sug li[aria-selected=true] span{color:#c9bfa6}
+.quote{font:italic 20px/1.4 "Alegreya Sans",sans-serif;border-left:4px solid var(--atk);padding:6px 0 6px 14px;margin:0 0 16px;max-width:620px}
+.clues{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px;max-width:620px}
+.clues li{background:var(--cell);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;gap:10px}
+.clues li b{min-width:7.5em;color:var(--dim);font-weight:700}
+.clues li.lock{opacity:.55}
+.tries{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tries span{background:var(--no);border-radius:8px;padding:4px 10px;font-size:15px}
+.tries span.win{background:var(--ok)}
+/* grid */
+.gridwrap{margin-top:22px;overflow-x:auto;padding-bottom:6px}
+.grid{display:grid;grid-template-columns:150px repeat(9,minmax(74px,1fr));gap:4px;min-width:860px}
+.grid .h{font-size:13px;color:var(--dim);text-align:center;padding:0 2px 4px;border-bottom:1px solid var(--line)}
+.grid .v{background:var(--cell);border-radius:8px;min-height:58px;display:grid;place-items:center;text-align:center;padding:4px;font-size:14px;line-height:1.15;
+border:2px solid rgba(0,0,0,.35);animation:flip .35s both}
+.grid .v.nm{justify-items:start;text-align:left;font-weight:700;background:rgba(0,0,0,.4)}
+.grid .ok{background:var(--ok)}.grid .part{background:var(--part)}.grid .no{background:var(--no)}
+.grid .num{font-size:22px}
+@keyframes flip{from{transform:rotateX(90deg)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.grid .v{animation:none}}
+.done{margin-top:18px;background:rgba(0,0,0,.3);border:2px solid var(--line);border-radius:14px;padding:16px;max-width:620px}
+.done h2{margin:0 0 6px;font-size:30px;line-height:1.05}
+.done pre{white-space:pre-wrap;font:15px/1.35 ui-monospace,monospace;background:rgba(0,0,0,.3);padding:10px;border-radius:8px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details.sets{margin-top:10px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+details.sets summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.yr{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.yr b{width:3em;font-family:Grenze,serif;font-size:18px}
+.chip{border:2px solid var(--line);background:none;color:var(--dim);border-radius:999px;padding:4px 12px;min-height:36px;cursor:pointer;font:15px "Alegreya Sans",sans-serif}
+.chip[aria-pressed=true]{background:var(--ink);color:#24150a;border-color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:14px;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+footer{margin-top:48px;background:var(--wood);border-top:4px solid #24150a;color:var(--dim);font-size:14px}
+footer .wrap{padding-block:16px}
+.loading{padding:60px 0;font:800 26px Grenze,serif;text-align:center}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Tavern Guess<small>One hidden card a day. Every guess fills in the card.</small></h1>
+<nav class="tabs" id="tabs">
+<button data-m="classic" aria-pressed="true">Classic</button>
+<button data-m="stats" aria-pressed="false">Stats</button>
+<button data-m="flavor" aria-pressed="false">Flavor</button>
+<button data-m="voice" aria-pressed="false">Voice</button>
+</nav>
+</div></header>
+<main class="wrap">
+<div class="bar">
+<div class="seg" id="kind"><button data-k="daily" aria-pressed="true">Daily</button><button data-k="practice" aria-pressed="false">Practice</button></div>
+<div class="meta" id="meta"></div>
+</div>
+<details class="sets hide" id="sets"><summary>Expansions in practice: <span id="setcount"></span></summary><div id="setlist"></div>
+<div class="row"><button class="chip" id="allsets" type="button">All up to 2022</button><button class="chip" id="nosets" type="button">Clear</button></div></details>
+<div id="app"><div class="loading">Shuffling the deck…</div></div>
+</main>
+<footer><div class="wrap">
+Unofficial fan project, not affiliated with or endorsed by Blizzard Entertainment. Hearthstone is a trademark or registered trademark of Blizzard Entertainment, Inc., in the U.S. and/or other countries. Card data from the HearthSim community card files, with today's balance numbers. Sets up to 2022 by default; newer sets are optional in practice. Voice lines come from a community sound host.
+</div></footer>
+<script>
+{
+const SETS={2:["Basic & Classic",2014],3:["Basic & Classic",2014],1635:["Basic & Classic",2014],4:["Hall of Fame",2014],12:["Curse of Naxxramas",2014],13:["Goblins vs Gnomes",2014],14:["Blackrock Mountain",2015],15:["The Grand Tournament",2015],20:["League of Explorers",2015],21:["Whispers of the Old Gods",2016],23:["One Night in Karazhan",2016],25:["Mean Streets of Gadgetzan",2016],27:["Journey to Un'Goro",2017],1001:["Knights of the Frozen Throne",2017],1004:["Kobolds & Catacombs",2017],1125:["The Witchwood",2018],1127:["The Boomsday Project",2018],1129:["Rastakhan's Rumble",2018],1130:["Rise of Shadows",2019],1158:["Saviors of Uldum",2019],1347:["Descent of Dragons",2019],1403:["Galakrond's Awakening",2020],1463:["Demon Hunter Initiate",2020],1414:["Ashes of Outland",2020],1443:["Scholomance Academy",2020],1466:["Darkmoon Faire",2020],1525:["Forged in the Barrens",2021],1578:["United in Stormwind",2021],1626:["Fractured in Alterac Valley",2021],1658:["Voyage to the Sunken City",2022],1691:["Murder at Castle Nathria",2022],1776:["March of the Lich King",2022],1869:["Path of Arthas",2022],1809:["Festival of Legends",2023],1858:["TITANS",2023],1898:["Caverns of Time",2023],1892:["Showdown in the Badlands",2023],1897:["Whizbang's Workshop",2024],1905:["Perils in Paradise",2024],1935:["The Great Dark Beyond",2024],1946:["Into the Emerald Dream",2025],1952:["The Lost City of Un'Goro",2025],1957:["Across the Timeways",2025],1980:["Cataclysm",2026],1988:["Escape from Violet Hold",2026],1994:["Reign of the Black Empire",2026]};
+const LABEL={"Forged in the Barrens":"Forged in the Barrens (with Wailing Caverns)"};
+const GROUPS=[...new Set(Object.values(SETS).map(s=>s[0]))];
+const yearOf=n=>Object.values(SETS).find(s=>s[0]===n)[1];
+const MAX={stats:6,flavor:6,voice:6};
+const OLD=g=>yearOf(g)<=2022;
+const VO_SRC=['https://static.zerotoheroes.com/data/cards/cards_enUS.gz.json','https://static.firestoneapp.com/data/cards/cards_enUS.gz.json'],AUDIO='https://static.zerotoheroes.com/hearthstone/audio/';
+let VO=null,voState='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const now=new Date(),Y=now.getFullYear(),M=now.getMonth(),D=now.getDate();
+const today=`${Y}-${String(M+1).padStart(2,'0')}-${String(D).padStart(2,'0')}`;
+const dayNo=Math.round((Date.UTC(Y,M,D)-Date.UTC(2026,11,14))/864e5)+1;
+function hash(s){let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,0x5bd1e995);return (h^h>>>15)>>>0}
+let CARDS=[],byId={},mode='classic',kind='daily',picked=new Set(store.get('tg-sets',GROUPS.filter(OLD))),G=null;
+const setName=c=>SETS[c.set][0],year=c=>SETS[c.set][1];
+const eligible={voice:c=>VO&&VO[c.id],classic:c=>/Minion|Spell|Weapon/.test(c.ty),stats:c=>/Minion|Weapon/.test(c.ty),flavor:c=>/Minion|Spell|Weapon/.test(c.ty)&&c.fl.length>25};
+
+function newGame(){
+  if(mode==='voice'&&!VO){G=null;loadVoice();return}
+  let pool=CARDS.filter(eligible[mode]);
+  let ans,key=null;
+  if(kind==='daily'){pool=pool.filter(c=>OLD(setName(c)));pool.sort((a,b)=>a.id<b.id?-1:1);ans=pool[hash(today+'|'+mode)%pool.length];key='tg-'+mode+'-'+today}
+  else{pool=pool.filter(c=>picked.has(setName(c)));if(!pool.length){G=null;render();return}ans=pool[Math.floor(Math.random()*pool.length)]}
+  G={ans,key,guesses:[],over:false};
+  if(key){const s=store.get(key,null);if(s&&s.ans===ans.id){G.guesses=s.g.map(id=>byId[id]).filter(Boolean);G.over=s.over}}
+  render();
+}
+function save(){if(G.key)store.set(G.key,{ans:G.ans.id,g:G.guesses.map(c=>c.id),over:G.over})}
+
+/* comparisons for classic */
+const cmpNum=(g,a)=>g==null&&a==null?['ok','—']:g==null||a==null?['no','—']:g===a?['ok',g]:['no',g+(a>g?' ↑':' ↓')];
+function cells(g,a){
+  const inter=(x,y)=>x.filter(v=>y.includes(v));
+  const ci=inter(g.cls,a.cls),ki=inter(g.kw,a.kw);
+  const same=(x,y)=>x.length===y.length&&inter(x,y).length===x.length;
+  const kwTxt=g.kw.length?g.kw.slice(0,2).join(', ')+(g.kw.length>2?` +${g.kw.length-2}`:''):'None';
+  const sy=year(g),ay=year(a);
+  return [
+    [same(g.cls,a.cls)?'ok':ci.length?'part':'no',g.cls.join(' / ')],
+    [g.ty===a.ty?'ok':'no',g.ty],
+    [g.r===a.r?'ok':'no',g.r],
+    cmpNum(g.c,a.c),cmpNum(g.a,a.a),cmpNum(g.h,a.h),
+    [(g.tr||'')===(a.tr||'')?'ok':'no',g.tr||'None'],
+    [same(g.kw,a.kw)?'ok':ki.length?'part':'no',kwTxt],
+    [setName(g)===setName(a)?'ok':sy===ay?'part':'no',setName(g)+(sy===ay?'':` ${sy}${ay>sy?' ↑':' ↓'}`)]
+  ];
+}
+const HEAD=['Class','Type','Rarity','Mana','Attack','Health','Tribe / school','Keywords','Expansion'];
+
+/* what the card shows */
+function known(){
+  const a=G.ans,K={},gs=G.guesses,won=G.over;
+  if(won){Object.assign(K,{c:1,a:1,h:1,ty:1,r:1,cls:1,tr:1,set:1,kw:a.kw,text:1,name:1});return K}
+  if(mode==='classic'){
+    K.kw=[];
+    for(const g of gs){const cs=cells(g,a);
+      if(cs[0][0]==='ok')K.cls=1;if(cs[1][0]==='ok')K.ty=1;if(cs[2][0]==='ok')K.r=1;if(cs[3][0]==='ok')K.c=1;if(cs[4][0]==='ok')K.a=1;if(cs[5][0]==='ok')K.h=1;if(cs[6][0]==='ok')K.tr=1;if(cs[8][0]==='ok')K.set=1;
+      for(const k of g.kw)if(a.kw.includes(k)&&!K.kw.includes(k))K.kw.push(k);
+      if(cs[7][0]==='ok')K.kwAll=1}
+  }else{
+    for(const [i,f] of clueList().entries())if(i<=gs.length)f.on(K);
+  }
+  return K;
+}
+function redact(t){const a=G.ans;let s=t;for(const w of [a.n,...a.n.split(/[ ,]+/).filter(w=>w.length>4)])s=s.split(w).join('▢▢▢');return s}
+function clueList(){
+  const a=G.ans;
+  if(mode==='stats')return[
+    {t:'Stats',v:`${a.c} mana ${a.ty}, ${a.a}/${a.h}`,on:K=>Object.assign(K,{c:1,a:1,h:1,ty:1})},
+    {t:'Rarity',v:a.r,on:K=>K.r=1},
+    {t:'Class',v:a.cls.join(' / '),on:K=>K.cls=1},
+    {t:a.ty==='Minion'?'Tribe':'Tribe',v:a.tr||'None',on:K=>K.tr=1},
+    {t:'Expansion',v:`${setName(a)} (${year(a)})`,on:K=>K.set=1},
+    {t:'Card text',v:a.tx?redact(a.tx):'(no text)',on:K=>K.text=1}];
+  if(mode==='voice'){const L=VO[a.id];return[
+    {t:'Voice line',au:L[0],on:()=>{}},
+    {t:'Class',v:a.cls.join(' / '),on:K=>K.cls=1},
+    L[1]?{t:'Another line',au:L[1],on:()=>{}}:{t:'Rarity',v:a.r,on:K=>K.r=1},
+    {t:'Type and mana',v:`${a.ty}, ${a.c} mana`,on:K=>Object.assign(K,{c:1,ty:1})},
+    {t:'Expansion',v:`${setName(a)} (${year(a)})`,on:K=>K.set=1},
+    {t:'Card text',v:a.tx?redact(a.tx):'(no text)',on:K=>K.text=1}]}
+  return[
+    {t:'Flavor',v:'',on:()=>{}},
+    {t:'Type and mana',v:`${a.ty}, ${a.c} mana`,on:K=>Object.assign(K,{c:1,ty:1})},
+    {t:'Class',v:a.cls.join(' / '),on:K=>K.cls=1},
+    {t:'Rarity',v:a.r,on:K=>K.r=1},
+    {t:'Expansion',v:`${setName(a)} (${year(a)})`,on:K=>K.set=1},
+    {t:'Card text',v:a.tx?redact(a.tx):'(no text)',on:K=>K.text=1}];
+}
+function cardHTML(K){
+  const a=G.ans,show=(f,v)=>K[f]?esc(v):'?';
+  const hasAtk=a.a!=null,ty=K.ty?a.ty:'';
+  const kw=K.kw&&K.kw.length?`<b>${K.kw.map(esc).join(', ')}</b>${K.kwAll?'':' …'}`:'';
+  const body=K.text?esc(K.name?a.tx:redact(a.tx)):(kw||(K.tr&&a.tr?esc(a.tr):'')||'&nbsp;');
+  const art=G.over?`<img alt="" src="https://art.hearthstonejson.com/v1/256x/${esc(a.id)}.jpg" onerror="this.remove()">`:'?';
+  return `<div class="card t-${esc(ty)} ${K.r?'c-'+esc(a.r):''}">
+  <div class="frame"></div>
+  <div class="art">${art}</div>
+  <div class="name">${K.name?esc(a.n):'? ? ?'}</div>
+  <div class="rg ${K.r?'r-'+esc(a.r):''}"></div>
+  <div class="txt">${body}</div>
+  <div class="cls">${K.cls?esc(a.cls.join(' / ')):'Class ?'}</div>
+  <div class="gem mana ${K.c?'':'unk'}">${show('c',a.c)}</div>
+  <div class="gem atk ${K.a?'':'unk'} ${K.ty&&!hasAtk?'gone':''}">${hasAtk?show('a',a.a):'?'}</div>
+  <div class="gem hp ${K.h?'':'unk'} ${K.ty&&a.h==null?'gone':''}">${a.h!=null?show('h',a.h):'?'}</div>
+  </div>
+  <div class="under">${K.set?`<strong>${esc(setName(a))}</strong> · ${year(a)}`:'Expansion ?'}${K.tr&&a.tr?`<br>${esc(a.tr)}`:''}${K.r?`<br>${esc(a.r)}`:''}</div>`;
+}
+function render(){
+  $('sets').classList.toggle('hide',kind!=='practice');
+  $('setcount').textContent=`${picked.size} of ${GROUPS.length}`;
+  const app=$('app');
+  if(!G){app.innerHTML='<p class="loading">Pick at least one expansion.</p>';return}
+  const K=known(),gs=G.guesses,lost=G.over&&!gs.some(g=>g.id===G.ans.id);
+  $('meta').textContent=kind==='daily'?`Day ${dayNo} · ${today} · same card for everyone`:'Practice · unlimited';
+  let main='';
+  if(mode==='flavor')main+=`<blockquote class="quote">${esc(redact(G.ans.fl))}</blockquote>`;
+  if(mode==='voice')main+=`<p class="meta">Listen to the card's voice lines. The sounds come from a community sound host, so they play only when the game runs on its own site, not in this preview.</p><p class="meta" id="austat"></p>`;
+  if(!G.over)main+=`<div class="ask"><label for="q">${mode==='classic'?'Name a card':'Which card is it?'}</label>
+    <input id="q" autocomplete="off" spellcheck="false" placeholder="Start typing, like Acolyte of Pain" role="combobox" aria-expanded="false" aria-controls="sug"><ul class="sug hide" id="sug" role="listbox"></ul></div>`;
+  if(mode!=='classic'){
+    const cl=clueList(),left=MAX[mode]-gs.length;
+    main+=`<ul class="clues">${cl.map((c,i)=>i===0&&mode==='flavor'?'':(i<=gs.length||G.over)?`<li><b>${esc(c.t)}</b>${c.au?`<span><button type="button" class="btn play" data-au="${esc(c.au)}">Play</button></span>`:`<span>${esc(c.v)}</span>`}</li>`:`<li class="lock"><b>${esc(c.t)}</b><span>after ${i} wrong ${i>1?'guesses':'guess'}</span></li>`).join('')}</ul>`;
+    if(gs.length)main+=`<div class="tries">${gs.map(g=>`<span class="${g.id===G.ans.id?'win':''}">${esc(g.n)}</span>`).join('')}</div>`;
+    if(!G.over)main+=`<p class="meta">${left} ${left===1?'guess':'guesses'} left</p>`;
+  }
+  if(G.over)main+=doneHTML(lost);
+  let grid='';
+  if(mode==='classic'&&gs.length){
+    grid=`<div class="gridwrap"><div class="grid"><div class="h">Card</div>${HEAD.map(h=>`<div class="h">${h}</div>`).join('')}
+    ${[...gs].reverse().map(g=>`<div class="v nm">${esc(g.n)}</div>`+cells(g,G.ans).map(([k,v],i)=>`<div class="v ${k} ${i>=3&&i<=5?'num':''}" style="animation-delay:${i*40}ms">${esc(v)}</div>`).join('')).join('')}</div></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>match</span><span><i style="background:var(--part)"></i>partly, or same year</span><span><i style="background:var(--no)"></i>no match, arrows point to the answer</span></div>`;
+  }
+  app.innerHTML=`<div class="stage"><div class="cardbox">${cardHTML(K)}</div><div>${main}</div></div>${grid}`;
+  bindInput();bindDone();
+}
+function shareText(){
+  const gs=G.guesses,won=gs.some(g=>g.id===G.ans.id),name={classic:'Classic',stats:'Stats',flavor:'Flavor',voice:'Voice'}[mode];
+  let t=`Tavern Guess ${kind==='daily'?'#'+dayNo:'practice'} · ${name} · ${won?gs.length+(gs.length===1?' guess':' guesses'):'X/'+MAX[mode]}\n`;
+  const E={ok:'🟩',part:'🟨',no:'🟥'};
+  if(mode==='classic'){const rows=gs.map(g=>cells(g,G.ans).map(c=>E[c[0]]).join(''));t+=(rows.length>8?[...rows.slice(0,3),'…',...rows.slice(-4)]:rows).join('\n')}
+  else t+=gs.map(g=>g.id===G.ans.id?'🟩':'🟥').join('')+'⬛'.repeat(Math.max(0,MAX[mode]-gs.length));
+  return t;
+}
+function doneHTML(lost){
+  const a=G.ans;
+  return `<div class="done"><h2>${lost?'The card was '+esc(a.n):esc(a.n)+'!'}</h2>
+  <p>${lost?'Out of guesses this time.':`Found in ${G.guesses.length} ${G.guesses.length===1?'guess':'guesses'}.`} ${esc(a.tx)}</p>
+  <pre id="share">${esc(shareText())}</pre>
+  <div class="row"><button class="btn" id="copy">Copy result</button>${kind==='practice'?'<button class="btn ghost" id="again">Next card</button>':'<button class="btn ghost" id="topractice">Keep playing in practice</button>'}<span class="meta" id="copied"></span></div></div>`;
+}
+function bindDone(){
+  $('copy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(shareText());$('copied').textContent='Copied'}catch(e){
+    const r=document.createRange();r.selectNodeContents($('share'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copied').textContent='Selected, copy it from here'}});
+  $('again')?.addEventListener('click',newGame);
+  for(const b of document.querySelectorAll('[data-au]'))b.addEventListener('click',()=>{let f=b.dataset.au;if(!/\.\w+$/.test(f))f+='.ogg';
+    const a=new Audio(AUDIO+encodeURIComponent(f));a.play().then(()=>{$('austat').textContent=''}).catch(()=>{$('austat').textContent='That sound could not play here. It needs the game on its own site, and a browser that plays .ogg files.'})});
+  $('topractice')?.addEventListener('click',()=>setKind('practice'));
+}
+function bindInput(){
+  const q=$('q'),ul=$('sug');if(!q)return;
+  let list=[],sel=0;
+  const allow=kind==='practice'?c=>picked.has(setName(c)):c=>OLD(setName(c));
+  const draw=()=>{ul.innerHTML=list.map((c,i)=>`<li role="option" data-i="${i}" aria-selected="${i===sel}">${esc(c.n)}<span>${esc(c.cls[0])} · ${c.c}</span></li>`).join('');
+    ul.classList.toggle('hide',!list.length);q.setAttribute('aria-expanded',!!list.length);ul.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})};
+  q.addEventListener('input',()=>{const s=q.value.trim().toLowerCase();sel=0;
+    if(!s){list=[];draw();return}
+    const done=new Set(G.guesses.map(g=>g.id));
+    const m=CARDS.filter(c=>!done.has(c.id)&&allow(c)&&c.n.toLowerCase().includes(s));
+    m.sort((a,b)=>(b.n.toLowerCase().startsWith(s))-(a.n.toLowerCase().startsWith(s))||a.n.length-b.n.length);
+    list=m.slice(0,12);draw()});
+  q.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){sel=Math.min(sel+1,list.length-1);draw();e.preventDefault()}
+    else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);draw();e.preventDefault()}
+    else if(e.key==='Enter'&&list[sel]){guess(list[sel]);e.preventDefault()}
+    else if(e.key==='Escape'){list=[];draw()}});
+  ul.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();guess(list[+li.dataset.i])}});
+  if(matchMedia('(pointer:fine)').matches)q.focus();
+}
+function guess(c){
+  G.guesses.push(c);
+  if(c.id===G.ans.id||(MAX[mode]&&G.guesses.length>=MAX[mode]))G.over=true;
+  save();render();
+}
+async function loadVoice(){
+  if(voState==='loading')return;
+  try{const c=store.get('tg-vo-v1',null);if(c){VO=c;newGame();return}}catch(e){}
+  voState='loading';$('app').innerHTML='<p class="loading">Fetching voice lines, a big download the first time…</p>';
+  const ids=new Set(CARDS.map(c=>c.id));
+  for(const u of VO_SRC){try{
+    const r=await fetch(u);if(!r.ok)throw 0;const all=await r.json(),m={};
+    for(const c of all){if(!ids.has(c.id))continue;const fs=[];
+      const walk=x=>{if(typeof x==='string'){if(/^VO_/i.test(x)&&!fs.includes(x))fs.push(x)}else if(x&&typeof x==='object')for(const v of Object.values(x))walk(v)};
+      walk(c.audio);walk(c.audio2);
+      fs.sort((a,b)=>rank(a)-rank(b));if(fs.length)m[c.id]=fs.slice(0,4)}
+    if(Object.keys(m).length){VO=m;store.set('tg-vo-v1',m);voState='';newGame();return}
+  }catch(e){}}
+  voState='';
+  $('app').innerHTML=`<div class="done"><h2>Voice lines can't load here</h2><p>They come from a community sound host, which this preview can't reach. Once the game is on its own site, such as GitHub Pages, this mode loads them, as long as that host allows it.</p></div>`;
+}
+const rank=f=>/play/i.test(f)?0:/attack/i.test(f)?1:/death/i.test(f)?2:3;
+function setMode(m){mode=m;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.m===m);newGame()}
+function setKind(k){kind=k;for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);newGame()}
+function drawSets(){
+  const years=[...new Set(GROUPS.map(yearOf))];
+  const row=y=>`<div class="yr"><b>${y}</b>${GROUPS.filter(g=>yearOf(g)===y).map(g=>`<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${picked.has(g)}">${esc(LABEL[g]||g)}</button>`).join('')}</div>`;
+  $('setlist').innerHTML=years.filter(y=>y<=2022).map(row).join('')+`<p class="meta">Newer sets, after you stopped playing. Off unless you switch them on, and never used for the daily card.</p>`+years.filter(y=>y>2022).map(row).join('');
+}
+function setsChanged(){store.set('tg-sets',[...picked]);drawSets();newGame()}
+$('setlist').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=b.dataset.g;picked.has(g)?picked.delete(g):picked.add(g);setsChanged()});
+$('allsets').addEventListener('click',()=>{picked=new Set(GROUPS.filter(OLD));setsChanged()});
+$('nosets').addEventListener('click',()=>{picked=new Set();setsChanged()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
+$('kind').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)setKind(b.dataset.k)});
+picked=new Set([...picked].filter(g=>GROUPS.includes(g)));
+drawSets();
+fetch('cards.json').then(r=>r.json()).then(d=>{CARDS=d;for(const c of d)byId[c.id]=c;newGame()})
+.catch(()=>{$('app').innerHTML='<p class="loading">The card list did not load.</p>'});
+}
+</script>
+</body>
+</html>
